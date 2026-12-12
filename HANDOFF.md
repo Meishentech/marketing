@@ -151,4 +151,6 @@
 - 業務資料 JSON 以 gzip 加 SHA-256 checksum 上傳為 private artifact，保留 30 天
 - 新增 `scripts/publish-business-data-to-google-sheet.mjs`，將備份總覽與業務資料鏡像到獨立 Google Sheet；需設定 `GOOGLE_SHEET_ID`、`GOOGLE_SERVICE_ACCOUNT_JSON`，並分享 Sheet 給 service account
 - Google Sheet 同步失敗不會阻斷 JSON artifact 備份，完整資料仍以 private artifact 為準
+- 已建立 Google Sheet、Google Cloud 專案與專用 service account，並完成 GitHub Secrets 設定
+- 已手動執行首次 workflow 驗證成功，Google Sheet 已寫入業務資料，完整 artifact 也已產生
 - 文件與資源的 Storage metadata 會保留，但實際檔案尚未納入；詳見 `docs/SUPABASE_BACKUP.md`
