@@ -1,0 +1,81 @@
+name: Business data backup
+
+on:
+  schedule:
+    # 每天台北時間 08:30（UTC 00:30）執行
+    - cron: '30 0 * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: meishen-business-data-backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Export business data only
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${SUPABASE_URL:-}" ]]; then
+            echo 'Missing GitHub Actions secret: SUPABASE_URL' >&2
+            exit 1
+          fi
+          if [[ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]]; then
+            echo 'Missing GitHub Actions secret: SUPABASE_SERVICE_ROLE_KEY' >&2
+            exit 1
+          fi
+          echo "::add-mask::$SUPABASE_SERVICE_ROLE_KEY"
+          mkdir -m 700 backup
+          BACKUP_OUTPUT="backup/business-data-${GITHUB_RUN_ID}.json" node scripts/backup-business-data.mjs
+          test -s "backup/business-data-${GITHUB_RUN_ID}.json"
+          node --input-type=module -e "const fs = await import('node:fs/promises'); const data = JSON.parse(await fs.readFile('backup/business-data-${GITHUB_RUN_ID}.json', 'utf8')); if (data.format !== 'meishen-business-data-v1' || !data.rowCounts || !data.tables) throw new Error('Invalid business backup format'); console.log('Backup format verified')"
+
+      - name: Package and checksum backup
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="meishen-business-data-backup-${GITHUB_RUN_ID}.json.gz"
+          gzip -c "backup/business-data-${GITHUB_RUN_ID}.json" > "$archive"
+          sha256sum "$archive" > "$archive.sha256"
+          chmod 600 "$archive" "$archive.sha256"
+
+      - name: Publish business data to Google Sheet
+        continue-on-error: true
+        shell: bash
+        env:
+          BUSINESS_BACKUP_INPUT: backup/business-data-${{ github.run_id }}.json
+        run: |
+          set -euo pipefail
+          if [[ -z "${GOOGLE_SHEET_ID:-}" || -z "${GOOGLE_SERVICE_ACCOUNT_JSON:-}" ]]; then
+            echo 'Google Sheet mirror is not configured; keeping the JSON artifact as the complete backup'
+            exit 0
+          fi
+          node scripts/publish-business-data-to-google-sheet.mjs
+
+      - name: Upload private business data artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: meishen-business-data-backup-${{ github.run_id }}
+          path: |
+            meishen-business-data-backup-${{ github.run_id }}.json.gz
+            meishen-business-data-backup-${{ github.run_id }}.json.gz.sha256
+          if-no-files-found: error
+          retention-days: 30

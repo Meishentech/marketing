@@ -142,3 +142,13 @@
 
 ## 未解決問題
 - Supabase MCP 仍對 project `apgrclmrkarxlajmhnpa` 無操作權限；若未來需要資料庫操作，可使用 authenticated 帳密或 service role key 走本機腳本。
+
+## 2026-12-12 業務資料備份調整
+
+- 新增 `.github/workflows/supabase-backup.yml`，每天台北時間 08:30 執行，也可手動執行
+- 新增 `scripts/backup-business-data.mjs`，只讀取平台業務表，不讀取登入帳號、權限與 Supabase system schema
+- 業務表採分頁讀取、暫時性 HTTP 失敗自動重試、30 秒 timeout，並以暫存檔原子改名避免半份備份
+- 業務資料 JSON 以 gzip 加 SHA-256 checksum 上傳為 private artifact，保留 30 天
+- 新增 `scripts/publish-business-data-to-google-sheet.mjs`，將備份總覽與業務資料鏡像到獨立 Google Sheet；需設定 `GOOGLE_SHEET_ID`、`GOOGLE_SERVICE_ACCOUNT_JSON`，並分享 Sheet 給 service account
+- Google Sheet 同步失敗不會阻斷 JSON artifact 備份，完整資料仍以 private artifact 為準
+- 文件與資源的 Storage metadata 會保留，但實際檔案尚未納入；詳見 `docs/SUPABASE_BACKUP.md`

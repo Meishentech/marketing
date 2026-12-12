@@ -45,5 +45,6 @@
 
 設定完成後，`.github/workflows/tender-monitor.yml` 會在每天台北時間早上 8 點自動執行 `scripts/monitor-tenders.mjs`；也可以到 GitHub repo 的 Actions 頁籤手動點 "Run workflow" 測試。
 
-## 尚未串接
-- 自動同步 Google Sheet：目前為「複製到剪貼簿」手動貼上，未串接 Google Sheets API（需要 service account 憑證）
+## 業務資料備份
+
+`.github/workflows/supabase-backup.yml` 會每天台北時間 08:30 只備份平台內的業務資料，使用既有的 `SUPABASE_URL` 與 `SUPABASE_SERVICE_ROLE_KEY`，完成資料格式驗證後同步到 Google Sheet，並上傳完整 JSON 到 GitHub Actions private artifact 保留 30 天。Google Sheet 需要另設定 `GOOGLE_SHEET_ID` 與 `GOOGLE_SERVICE_ACCOUNT_JSON`；完整設定、失敗排查與還原流程見 [`docs/SUPABASE_BACKUP.md`](docs/SUPABASE_BACKUP.md)
